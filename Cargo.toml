@@ -1,0 +1,32 @@
+[package]
+name = "personal-organizer"
+version = "0.1.0"
+edition = "2021"
+description = "Organizador automático e inteligente de la carpeta de Descargas en segundo plano"
+license = "MIT"
+repository = "https://github.com/Socrathino456/personal-organizer"
+keywords = ["downloads", "organizer", "watcher", "cli", "automation"]
+categories = ["command-line-utilities", "filesystem"]
+
+[features]
+default = []
+silent = []
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+directories = "6"
+notify = "9"
+notify-debouncer-mini = "0.8"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

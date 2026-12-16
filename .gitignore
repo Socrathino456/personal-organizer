@@ -1,0 +1,19 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+*.pdb
+
+# Cargo lockfile (opcional en binarios, se recomienda commitear Cargo.lock para builds reproducibles)
+# Cargo.lock
+
+# Local logs and temporary files
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / Editors
+.idea/
+.vscode/
+*.swp
+*.swo
