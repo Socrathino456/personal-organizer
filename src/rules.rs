@@ -5,8 +5,30 @@ use std::path::{Path, PathBuf};
 use crate::config::Config;
 
 /// Extensiones temporales de navegadores y gestores de descargas que siempre se ignoran.
-pub const BUILTIN_TEMP_EXTENSIONS: &[&str] =
-    &["crdownload", "part", "tmp", "download", "opdownload"];
+pub const BUILTIN_TEMP_EXTENSIONS: &[&str] = &[
+    "crdownload",
+    "part",
+    "tmp",
+    "download",
+    "opdownload",
+    "fdmdownload",
+    "aria2",
+    "ytdl",
+];
+
+/// Sufijos temporales que un navegador o gestor puede mantener junto al archivo final
+/// mientras una descarga sigue en curso (ej. `archivo.msi` + `archivo.msi.part`).
+pub const COMPANION_TEMP_EXTENSIONS: &[&str] = &[
+    "part",
+    "crdownload",
+    "tmp",
+    "download",
+    "opdownload",
+    "!qB",
+    "aria2",
+    "fdmdownload",
+    "ytdl",
+];
 
 /// Resultado de clasificar un archivo.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +64,8 @@ impl fmt::Display for MatchReason {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IgnoreReason {
     HiddenFile,
+    EmptyFile,
+    ActiveDownloadCompanion(String),
     TemporaryDownload(String),
     IgnorePattern(String),
     InvalidFileName,
@@ -51,6 +75,12 @@ impl fmt::Display for IgnoreReason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             IgnoreReason::HiddenFile => write!(f, "archivo oculto"),
+            IgnoreReason::EmptyFile => {
+                write!(f, "archivo vacío de 0 bytes (posible marcador de descarga)")
+            }
+            IgnoreReason::ActiveDownloadCompanion(ext) => {
+                write!(f, "descarga activa detectada (existe archivo .{ext})")
+            }
             IgnoreReason::TemporaryDownload(ext) => {
                 write!(f, "descarga en progreso (.{ext})")
             }
@@ -70,6 +100,7 @@ struct CompiledKeywordRule {
 #[derive(Debug, Clone)]
 pub struct RuleEngine {
     ignore_hidden: bool,
+    ignore_empty_files: bool,
     ignore_patterns: Vec<(String, Vec<char>)>,
     keyword_rules: Vec<CompiledKeywordRule>,
     extension_map: HashMap<String, PathBuf>,
@@ -118,6 +149,7 @@ impl RuleEngine {
 
         Self {
             ignore_hidden: config.ignore_hidden,
+            ignore_empty_files: config.ignore_empty_files,
             ignore_patterns,
             keyword_rules,
             extension_map,
@@ -128,6 +160,11 @@ impl RuleEngine {
     /// Indica si la configuración solicita ignorar archivos ocultos.
     pub fn ignore_hidden(&self) -> bool {
         self.ignore_hidden
+    }
+
+    /// Indica si la configuración solicita ignorar archivos vacíos (0 bytes).
+    pub fn ignore_empty_files(&self) -> bool {
+        self.ignore_empty_files
     }
 
     /// Clasifica una ruta de archivo según reglas de ignorado, palabras clave y extensiones.

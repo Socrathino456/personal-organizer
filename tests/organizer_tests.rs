@@ -278,3 +278,72 @@ fn ignore_reason_distinguishes_builtin_temp_even_if_removed_from_config() {
         Classification::Ignore(IgnoreReason::TemporaryDownload("crdownload".to_string()))
     );
 }
+
+#[test]
+fn ignores_zero_byte_browser_placeholder_and_moves_only_once_when_complete() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let organizer = Organizer::new(root.to_path_buf(), &Config::default(), false);
+
+    // Simula Firefox/navegador: primero crea el marcador de 0 bytes y el archivo `.part`.
+    let installer = root.join("blender-5.3.1-windows-x64.msi");
+    let part_file = root.join("blender-5.3.1-windows-x64.msi.part");
+    fs::write(&installer, b"").unwrap();
+    fs::write(&part_file, b"descargando...").unwrap();
+
+    // Mientras exista el `.part`, el archivo destino NO debe moverse.
+    assert_eq!(
+        organizer.organize_file(&installer),
+        FileAction::Ignored(IgnoreReason::ActiveDownloadCompanion("part".to_string()))
+    );
+    assert!(installer.exists());
+    assert!(!root.join("Instaladores").exists());
+
+    // Incluso sin `.part` con el mismo nombre, un marcador de 0 bytes NO debe moverse.
+    fs::remove_file(&part_file).unwrap();
+    assert_eq!(
+        organizer.organize_file(&installer),
+        FileAction::Ignored(IgnoreReason::EmptyFile)
+    );
+    assert!(installer.exists());
+    assert!(!root.join("Instaladores").exists());
+
+    // Cuando termina la descarga y el archivo recibe su contenido real, se mueve UNA sola vez
+    // con su nombre original (sin duplicado `(1)`).
+    fs::write(&installer, b"contenido real del instalador msi").unwrap();
+    let action = organizer.organize_file(&installer);
+    assert!(matches!(
+        action,
+        FileAction::Moved { ref to, .. }
+            if to == &root.join("Instaladores/blender-5.3.1-windows-x64.msi")
+    ));
+    assert!(!root
+        .join("Instaladores/blender-5.3.1-windows-x64 (1).msi")
+        .exists());
+}
+
+#[test]
+fn ignores_non_empty_file_while_companion_part_file_exists() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    let organizer = Organizer::new(root.to_path_buf(), &Config::default(), false);
+
+    let video = root.join("clip_largo.mp4");
+    let part = root.join("clip_largo.mp4.part");
+    fs::write(&video, b"cabecera parcial").unwrap();
+    fs::write(&part, b"bloques descargando").unwrap();
+
+    assert_eq!(
+        organizer.organize_file(&video),
+        FileAction::Ignored(IgnoreReason::ActiveDownloadCompanion("part".to_string()))
+    );
+    assert!(video.exists());
+
+    // Al finalizar la descarga y borrarse el `.part`, el video se mueve limpio.
+    fs::remove_file(&part).unwrap();
+    let action = organizer.organize_file(&video);
+    assert!(matches!(
+        action,
+        FileAction::Moved { ref to, .. } if to == &root.join("Videos/clip_largo.mp4")
+    ));
+}

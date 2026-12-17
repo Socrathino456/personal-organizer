@@ -34,6 +34,10 @@ default_category = "Otros"
 # Ignorar archivos ocultos (que comienzan con '.' o atributo oculto en Windows).
 ignore_hidden = true
 
+# Ignorar archivos vacíos (0 bytes), típicos marcadores temporales que crean navegadores
+# como Firefox o gestores de descarga antes de terminar de escribir el archivo real.
+ignore_empty_files = true
+
 # Patrones de archivos a ignorar (insensible a mayúsculas, soporta '*' y '?').
 # Nota: Las extensiones temporales (.crdownload, .part, .tmp, .download, .opdownload)
 # siempre se ignoran automáticamente por seguridad.
@@ -44,6 +48,9 @@ ignore_patterns = [
     "*.download",
     "*.opdownload",
     "*.!qB",
+    "*.aria2",
+    "*.fdmdownload",
+    "*.ytdl",
     "desktop.ini",
     "Thumbs.db",
     ".DS_Store",
@@ -65,13 +72,13 @@ keywords = ["screenshot", "captura", "screen shot"]
 
 # Categorías por extensión de archivo (sin punto inicial, insensible a mayúsculas).
 [categories]
-Documentos = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "txt", "rtf", "csv", "md", "epub"]
+Documentos = ["pdf", "doc", "docx", "docm", "xls", "xlsx", "xlsm", "ppt", "pptx", "pptm", "odt", "ods", "odp", "txt", "rtf", "csv", "md", "epub"]
 Imagenes = ["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "ico", "tiff", "tif", "heic", "avif", "raw", "psd"]
 Videos = ["mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "mpeg", "mpg", "3gp"]
 Audio = ["mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "opus", "mid", "midi"]
 Comprimidos = ["zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst", "tgz", "tbz2"]
 Instaladores = ["exe", "msi", "deb", "rpm", "appimage", "dmg", "pkg", "apk", "iso", "flatpak", "snap"]
-Codigo = ["rs", "py", "js", "ts", "jsx", "tsx", "html", "css", "scss", "json", "yaml", "yml", "toml", "xml", "sql", "sh", "bash", "ps1", "bat", "c", "cpp", "h", "hpp", "java", "go", "rb", "php", "cs", "kt", "swift"]
+Codigo = ["rs", "py", "js", "ts", "jsx", "tsx", "html", "htm", "css", "scss", "json", "yaml", "yml", "toml", "xml", "sql", "sh", "bash", "ps1", "bat", "c", "cpp", "h", "hpp", "java", "go", "rb", "php", "cs", "kt", "swift"]
 Otros = []
 "#;
 
@@ -149,6 +156,8 @@ pub struct Config {
     pub default_category: String,
     /// Si es `true`, ignora archivos ocultos.
     pub ignore_hidden: bool,
+    /// Si es `true`, ignora archivos vacíos (0 bytes) para evitar mover marcadores de descarga.
+    pub ignore_empty_files: bool,
     /// Patrones de nombres de archivo a ignorar (soporta `*` y `?`).
     pub ignore_patterns: Vec<String>,
     /// Reglas prioritarias por palabra clave en el nombre del archivo.
@@ -163,8 +172,8 @@ impl Default for Config {
         categories.insert(
             "Documentos".to_string(),
             vec![
-                "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "txt",
-                "rtf", "csv", "md", "epub",
+                "pdf", "doc", "docx", "docm", "xls", "xlsx", "xlsm", "ppt", "pptx", "pptm", "odt",
+                "ods", "odp", "txt", "rtf", "csv", "md", "epub",
             ]
             .into_iter()
             .map(String::from)
@@ -220,9 +229,9 @@ impl Default for Config {
         categories.insert(
             "Codigo".to_string(),
             vec![
-                "rs", "py", "js", "ts", "jsx", "tsx", "html", "css", "scss", "json", "yaml", "yml",
-                "toml", "xml", "sql", "sh", "bash", "ps1", "bat", "c", "cpp", "h", "hpp", "java",
-                "go", "rb", "php", "cs", "kt", "swift",
+                "rs", "py", "js", "ts", "jsx", "tsx", "html", "htm", "css", "scss", "json", "yaml",
+                "yml", "toml", "xml", "sql", "sh", "bash", "ps1", "bat", "c", "cpp", "h", "hpp",
+                "java", "go", "rb", "php", "cs", "kt", "swift",
             ]
             .into_iter()
             .map(String::from)
@@ -238,6 +247,7 @@ impl Default for Config {
             retry_delay_ms: 500,
             default_category: "Otros".to_string(),
             ignore_hidden: true,
+            ignore_empty_files: true,
             ignore_patterns: vec![
                 "*.crdownload",
                 "*.part",
@@ -245,6 +255,9 @@ impl Default for Config {
                 "*.download",
                 "*.opdownload",
                 "*.!qB",
+                "*.aria2",
+                "*.fdmdownload",
+                "*.ytdl",
                 "desktop.ini",
                 "Thumbs.db",
                 ".DS_Store",

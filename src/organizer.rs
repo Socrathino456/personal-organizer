@@ -8,7 +8,9 @@ use std::time::Duration;
 use tracing::{debug, error, info, warn};
 
 use crate::config::Config;
-use crate::rules::{Classification, IgnoreReason, MatchReason, RuleEngine};
+use crate::rules::{
+    Classification, IgnoreReason, MatchReason, RuleEngine, COMPANION_TEMP_EXTENSIONS,
+};
 
 /// Resumen de una ejecución por lotes (`--once` o rescan).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -136,6 +138,25 @@ impl Organizer {
                 "Archivo ignorado (atributo oculto del sistema)"
             );
             return FileAction::Ignored(IgnoreReason::HiddenFile);
+        }
+
+        // Evita mover marcadores de descarga en progreso (ej. Firefox crea un archivo de 0 bytes
+        // junto a `<nombre>.part` y luego reemplaza ese marcador al finalizar la descarga).
+        if let Some(companion_ext) = find_active_download_companion(path) {
+            debug!(
+                path = %path.display(),
+                companion = %companion_ext,
+                "Archivo ignorado porque existe una descarga temporal activa asociada"
+            );
+            return FileAction::Ignored(IgnoreReason::ActiveDownloadCompanion(companion_ext));
+        }
+
+        if self.engine.ignore_empty_files() && metadata.len() == 0 {
+            debug!(
+                path = %path.display(),
+                "Archivo vacío (0 bytes) ignorado para evitar mover marcadores de descarga"
+            );
+            return FileAction::Ignored(IgnoreReason::EmptyFile);
         }
 
         match self.engine.classify(path) {
@@ -439,6 +460,20 @@ fn is_retryable_lock_error(err: &io::Error) -> bool {
         return true;
     }
     false
+}
+
+/// Comprueba si junto a `path` existe un archivo temporal asociado de descarga activa
+/// (por ejemplo `blender.msi` junto a `blender.msi.part`).
+fn find_active_download_companion(path: &Path) -> Option<String> {
+    for ext in COMPANION_TEMP_EXTENSIONS {
+        let mut candidate = path.as_os_str().to_os_string();
+        candidate.push(".");
+        candidate.push(ext);
+        if Path::new(&candidate).exists() {
+            return Some((*ext).to_string());
+        }
+    }
+    None
 }
 
 #[cfg(windows)]

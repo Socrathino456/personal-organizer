@@ -150,7 +150,10 @@ fn init_logging(log_path: &Path, verbose: bool) -> Option<String> {
     let env_filter =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default_level));
 
-    let console_layer = fmt::layer().with_target(false).with_writer(std::io::stderr);
+    let console_layer = fmt::layer()
+        .with_target(false)
+        .with_ansi(!cfg!(windows))
+        .with_writer(std::io::stderr);
 
     let file_result = open_log_file(log_path);
     match file_result {
